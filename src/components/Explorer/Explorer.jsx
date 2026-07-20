@@ -1,124 +1,166 @@
-import { useState, useMemo, useRef, useLayoutEffect, useCallback } from 'react'
+import { useState, useMemo, useCallback, useEffect, useRef } from 'react'
+import {
+  ReactFlow,
+  Background,
+  Controls,
+  MiniMap,
+  ReactFlowProvider,
+  useReactFlow,
+} from '@xyflow/react'
+import '@xyflow/react/dist/style.css'
+
 import { LAYERS, layerByKey } from '../../data/layers.js'
-import { PROJECTS, neighborsOf, projectById, ALL_CHAINS } from '../../data/projects.js'
-import LayerBand from './LayerBand.jsx'
+import { neighborsOf, projectById, ALL_CHAINS } from '../../data/projects.js'
+import { buildNodes, buildEdges } from './graphLayout.js'
+import ProjectNode from './ProjectNode.jsx'
+import LayerHeaderNode from './LayerHeaderNode.jsx'
 import DetailDrawer from './DetailDrawer.jsx'
 
-const cssColor = (v) =>
-  getComputedStyle(document.documentElement).getPropertyValue(v).trim()
+const nodeTypes = { project: ProjectNode, layerHeader: LayerHeaderNode }
+const BASE_NODES = buildNodes()
+const BASE_EDGES = buildEdges()
 
-export default function Explorer() {
+function cssColor(v) {
+  return getComputedStyle(document.documentElement).getPropertyValue(v).trim()
+}
+const FADE = '#b4bac4'
+
+function ExplorerInner() {
+  const { fitView } = useReactFlow()
+  const wrapRef = useRef(null)
+
   const [selected, setSelected] = useState(null)
+  const [hovered, setHovered] = useState(null)
   const [query, setQuery] = useState('')
   const [chain, setChain] = useState('all')
-  const [hiddenLayers, setHiddenLayers] = useState(() => new Set())
-  const [lines, setLines] = useState([])
-  const mapRef = useRef(null)
+  const [hidden, setHidden] = useState(() => new Set())
+  const [showAllLinks, setShowAllLinks] = useState(false)
 
+  const focus = selected ?? hovered
   const neighbors = useMemo(
     () => (selected ? neighborsOf(selected) : []),
     [selected]
   )
+  const neighborSet = useMemo(() => new Set(neighbors), [neighbors])
 
-  // which layers are visible
-  const visibleLayers = LAYERS.filter((l) => !hiddenLayers.has(l.key))
-
-  // search matches (by name or ticker); empty query = all match
   const matches = useCallback(
-    (p) => {
-      const q = query.trim().toLowerCase()
-      if (!q) return true
-      return (
-        p.name.toLowerCase().includes(q) ||
-        (p.ticker ?? '').toLowerCase().includes(q)
-      )
-    },
-    [query]
-  )
-
-  const chainMatch = useCallback(
-    (p) => chain === 'all' || (p.chains ?? []).includes(chain),
-    [chain]
-  )
-
-  // per-card visual state
-  const cardState = useCallback(
     (id) => {
       const p = projectById[id]
-      if (selected) {
-        if (id === selected) return 'active'
-        if (neighbors.includes(id)) return 'linked'
-        return 'dim'
-      }
-      if (!matches(p) || !chainMatch(p)) return 'dim'
-      return 'normal'
+      const q = query.trim().toLowerCase()
+      const okQ =
+        !q ||
+        p.name.toLowerCase().includes(q) ||
+        (p.ticker ?? '').toLowerCase().includes(q)
+      const okC = chain === 'all' || (p.chains ?? []).includes(chain)
+      return okQ && okC
     },
-    [selected, neighbors, matches, chainMatch]
+    [query, chain]
   )
 
-  const projectsFor = (layerKey) =>
-    PROJECTS.filter((p) => p.layer === layerKey)
+  // reliable fit: on mount, and whenever the canvas resizes
+  const doFit = useCallback(() => {
+    fitView({ padding: 0.14, duration: 0, minZoom: 0.2, maxZoom: 1.6 })
+  }, [fitView])
 
-  const select = (id) => setSelected(id)
-  const clear = () => setSelected(null)
+  useEffect(() => {
+    const id = requestAnimationFrame(doFit)
+    const t = setTimeout(doFit, 120)
+    return () => {
+      cancelAnimationFrame(id)
+      clearTimeout(t)
+    }
+  }, [doFit])
 
-  // ---- draw connection lines whenever selection / layout changes ----
-  const drawLines = useCallback(() => {
-    const container = mapRef.current
-    if (!container || !selected) {
-      setLines([])
-      return
-    }
-    const src = container.querySelector(`[data-card="${selected}"]`)
-    if (!src) {
-      setLines([])
-      return
-    }
-    const crect = container.getBoundingClientRect()
-    const s = src.getBoundingClientRect()
-    const sx = s.left - crect.left + s.width / 2
-    const sy = s.top - crect.top + s.height / 2
-    const next = neighbors
-      .map((nid) => {
-        const el = container.querySelector(`[data-card="${nid}"]`)
-        if (!el) return null
-        const r = el.getBoundingClientRect()
+  useEffect(() => {
+    const el = wrapRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(doFit)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [doFit])
+
+  const nodes = useMemo(() => {
+    return BASE_NODES.map((n) => {
+      if (n.type === 'layerHeader') {
+        const key = n.id.replace('header-', '')
+        return { ...n, hidden: hidden.has(key) }
+      }
+      if (hidden.has(projectById[n.id].layer)) return { ...n, hidden: true }
+
+      let state = 'normal'
+      if (selected) {
+        if (n.id === selected) state = 'active'
+        else if (neighborSet.has(n.id)) state = 'linked'
+        else state = 'dim'
+      } else if (!matches(n.id)) {
+        state = 'dim'
+      }
+      return { ...n, data: { ...n.data, state } }
+    })
+  }, [selected, neighborSet, matches, hidden])
+
+  const edges = useMemo(() => {
+    return BASE_EDGES.map((e) => {
+      if (hidden.has(projectById[e.source].layer) || hidden.has(projectById[e.target].layer)) {
+        return { ...e, hidden: true }
+      }
+
+      const incidentToFocus = focus && (e.source === focus || e.target === focus)
+      const otherLayer = e.source === focus ? e.data.targetLayer : e.data.sourceLayer
+      const color = cssColor(layerByKey[otherLayer]?.cssVar ?? '--l7')
+
+      // resting: only show links if the global toggle is on
+      if (!focus) {
         return {
-          id: nid,
-          x1: sx,
-          y1: sy,
-          x2: r.left - crect.left + r.width / 2,
-          y2: r.top - crect.top + r.height / 2,
-          color: cssColor(layerByKey[projectById[nid].layer].cssVar),
+          ...e,
+          animated: false,
+          style: { stroke: FADE, strokeWidth: 1, opacity: showAllLinks ? 0.2 : 0 },
         }
-      })
-      .filter(Boolean)
-    setLines(next)
-  }, [selected, neighbors])
+      }
 
-  useLayoutEffect(() => {
-    drawLines()
-    window.addEventListener('resize', drawLines)
-    return () => window.removeEventListener('resize', drawLines)
-  }, [drawLines, hiddenLayers])
+      // something is focused (hover or click): its links glow, rest recede
+      if (incidentToFocus) {
+        return {
+          ...e,
+          animated: !!selected,
+          style: { stroke: color, strokeWidth: 2, opacity: 0.95 },
+          zIndex: 10,
+        }
+      }
+      return {
+        ...e,
+        animated: false,
+        style: { stroke: FADE, strokeWidth: 1, opacity: showAllLinks ? 0.08 : 0 },
+      }
+    })
+  }, [focus, selected, hidden, showAllLinks])
+
+  const onNodeClick = useCallback((_, node) => {
+    if (node.type === 'project') setSelected(node.id)
+  }, [])
+  const onNodeEnter = useCallback((_, node) => {
+    if (node.type === 'project') setHovered(node.id)
+  }, [])
+  const onNodeLeave = useCallback(() => setHovered(null), [])
 
   const toggleLayer = (key) => {
-    setHiddenLayers((prev) => {
+    setHidden((prev) => {
       const n = new Set(prev)
       n.has(key) ? n.delete(key) : n.add(key)
       return n
     })
-    clear()
+    setSelected(null)
   }
 
   return (
-    <div className="page">
+    <div className="page graph-page">
       <div className="page-head">
         <h1>Explorer</h1>
         <p>
-          Every project in tokenized private credit, arranged as a stack. A loan
-          is made at the top and borrowed against at the bottom. Click any card
-          to light up how it connects across the layers.
+          The tokenized private credit graph. Seven columns, one per layer of the
+          stack. Hover a node to preview its links, click to isolate its
+          connections, or turn on “Show all links” for the whole network. Drag to
+          pan, scroll to zoom.
         </p>
       </div>
 
@@ -134,17 +176,16 @@ export default function Explorer() {
             value={query}
             onChange={(e) => {
               setQuery(e.target.value)
-              clear()
+              setSelected(null)
             }}
           />
         </div>
-
         <select
           className="select"
           value={chain}
           onChange={(e) => {
             setChain(e.target.value)
-            clear()
+            setSelected(null)
           }}
         >
           <option value="all">All chains</option>
@@ -153,12 +194,20 @@ export default function Explorer() {
           ))}
         </select>
 
+        <button
+          className={`lchip ${showAllLinks ? 'on' : 'off'}`}
+          onClick={() => setShowAllLinks((s) => !s)}
+          title="Show every relationship at once"
+        >
+          Show all links
+        </button>
+
         <span className="tb-spacer" />
 
         {LAYERS.map((l) => (
           <button
             key={l.key}
-            className={`lchip ${hiddenLayers.has(l.key) ? 'off' : 'on'}`}
+            className={`lchip ${hidden.has(l.key) ? 'off' : 'on'}`}
             onClick={() => toggleLayer(l.key)}
             title={`Toggle ${l.name}`}
           >
@@ -171,64 +220,74 @@ export default function Explorer() {
           className={`ghost-btn ${selected === 'jaaa' ? 'solid' : ''}`}
           onClick={() => setSelected((s) => (s === 'jaaa' ? null : 'jaaa'))}
         >
-          Trace the JAAA flow
+          Trace JAAA
         </button>
       </div>
 
-      <div className="map" ref={mapRef}>
-        <svg className="map-svg">
-          {lines.map((ln) => {
-            const mx = (ln.x1 + ln.x2) / 2
-            const len = Math.hypot(ln.x2 - ln.x1, ln.y2 - ln.y1) + 200
-            return (
-              <path
-                key={ln.id}
-                d={`M ${ln.x1} ${ln.y1} C ${mx} ${ln.y1}, ${mx} ${ln.y2}, ${ln.x2} ${ln.y2}`}
-                fill="none"
-                stroke={ln.color}
-                strokeWidth="1.6"
-                opacity="0.55"
-                style={{ strokeDasharray: len, strokeDashoffset: 0 }}
-              />
-            )
-          })}
-        </svg>
-
-        {visibleLayers.map((layer) => (
-          <LayerBand
-            key={layer.key}
-            layer={layer}
-            projects={projectsFor(layer.key)}
-            cardState={cardState}
-            onSelect={select}
+      <div className="graph-canvas" ref={wrapRef}>
+        <ReactFlow
+          nodes={nodes}
+          edges={edges}
+          nodeTypes={nodeTypes}
+          onInit={doFit}
+          onNodeClick={onNodeClick}
+          onNodeMouseEnter={onNodeEnter}
+          onNodeMouseLeave={onNodeLeave}
+          onPaneClick={() => setSelected(null)}
+          nodesDraggable={false}
+          nodesConnectable={false}
+          elementsSelectable
+          proOptions={{ hideAttribution: true }}
+          fitView
+          fitViewOptions={{ padding: 0.14 }}
+          minZoom={0.2}
+          maxZoom={1.6}
+          defaultEdgeOptions={{ type: 'default' }}
+        >
+          <Background color="#e1e5eb" gap={28} size={1} />
+          <Controls showInteractive={false} />
+          <MiniMap
+            pannable
+            zoomable
+            nodeColor={(n) =>
+              n.type === 'project'
+                ? cssColor(layerByKey[projectById[n.id].layer].cssVar)
+                : 'transparent'
+            }
+            nodeStrokeWidth={0}
+            maskColor="rgba(245,246,248,0.7)"
           />
-        ))}
+        </ReactFlow>
       </div>
 
       <div className="legend">
+        {LAYERS.map((l) => (
+          <div className="item" key={l.key}>
+            <span className="k" style={{ background: `var(${l.cssVar})`, border: 'none' }} />
+            <span>{l.name}</span>
+          </div>
+        ))}
         <div className="item">
-          <span className="k solid" />
-          <span><b>Tracked project</b> · in the directory</span>
+          <span style={{ color: 'var(--l5)' }}>&#9670;</span>
+          <span>anchor node</span>
         </div>
-        <div className="item">
-          <span className="k dash" />
-          <span><b>Connected infrastructure</b> · context, not tracked yet</span>
-        </div>
-        <div className="item">
-          <span style={{ color: 'var(--l5)' }}>◆</span>
-          <span><b>Anchor</b> · a node the whole map leans on</span>
-        </div>
-        <div className="item">
-          <span>Click a card to trace its connections. Click the close button to reset.</span>
-        </div>
+        <div className="item"><span>Hover a node to preview links · click to isolate</span></div>
       </div>
 
       <DetailDrawer
         projectId={selected}
         neighbors={neighbors}
-        onSelect={select}
-        onClose={clear}
+        onSelect={(id) => setSelected(id)}
+        onClose={() => setSelected(null)}
       />
     </div>
+  )
+}
+
+export default function Explorer() {
+  return (
+    <ReactFlowProvider>
+      <ExplorerInner />
+    </ReactFlowProvider>
   )
 }

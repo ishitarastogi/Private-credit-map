@@ -1,11 +1,12 @@
 import { LAYERS, layerByKey } from '../../data/layers.js'
 import { projectById } from '../../data/projects.js'
+import { LINKS } from '../../data/links.js'
 
 export default function DetailDrawer({ projectId, neighbors, onSelect, onClose }) {
   const p = projectId ? projectById[projectId] : null
   const layer = p ? layerByKey[p.layer] : null
+  const link = (projectId && LINKS[projectId]) || {}
 
-  // group neighbors by layer, in layer order
   const grouped = {}
   neighbors.forEach((nid) => {
     const l = projectById[nid].layer
@@ -33,14 +34,35 @@ export default function DetailDrawer({ projectId, neighbors, onSelect, onClose }
                   <span className="tag" key={c}>{c}</span>
                 ))}
                 <span className="tag">{p.ctx ? 'context' : 'tracked'}</span>
+                {p.flag && <span className="tag tag-anchor">◆ anchor</span>}
               </div>
             </div>
+
             <div className="drawer-body">
               <p className="what">{p.what}</p>
-              <h4>Connections {neighbors.length > 0 && `(${neighbors.length})`}</h4>
-              {neighbors.length === 0 && (
-                <p className="conn-empty">No links mapped yet in v1.</p>
+
+              {(link.url || link.x) && (
+                <div className="drawer-links">
+                  {link.url && (
+                    <a className="dlink primary" href={link.url} target="_blank" rel="noreferrer">
+                      Visit website
+                      <span className="ext" aria-hidden>↗</span>
+                    </a>
+                  )}
+                  {link.x && (
+                    <a className="dlink" href={`https://x.com/${link.x}`} target="_blank" rel="noreferrer">
+                      <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden>
+                        <path fill="currentColor" d="M18.24 2.25h3.31l-7.23 8.26 8.5 11.24h-6.66l-5.22-6.82-5.97 6.82H1.66l7.73-8.84L1.24 2.25h6.83l4.71 6.23 5.46-6.23Zm-1.16 17.52h1.83L7.01 4.13H5.05l12.03 15.64Z" />
+                      </svg>
+                      @{link.x}
+                      <span className="ext" aria-hidden>↗</span>
+                    </a>
+                  )}
+                </div>
               )}
+
+              <h4>Connections {neighbors.length > 0 && `(${neighbors.length})`}</h4>
+              {neighbors.length === 0 && <p className="conn-empty">No links mapped yet in v1.</p>}
               {LAYERS.map((L) =>
                 (grouped[L.key] ?? []).map((nid) => {
                   const q = projectById[nid]

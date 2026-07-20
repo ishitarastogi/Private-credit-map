@@ -1,72 +1,123 @@
+import { useState, useMemo } from 'react'
 import { LAYERS } from '../data/layers.js'
-import { PROJECTS } from '../data/projects.js'
+import { PROJECTS, neighborsOf } from '../data/projects.js'
+import DetailDrawer from './Explorer/DetailDrawer.jsx'
 
-export default function Ecosystem({ onNavigate }) {
-  const tracked = PROJECTS.filter((p) => !p.ctx).length
-  const chains = new Set(PROJECTS.flatMap((p) => p.chains ?? [])).size
+export default function Ecosystem() {
+  const [selected, setSelected] = useState(null)
+  const [openInfo, setOpenInfo] = useState(() => new Set())
+
+  const neighbors = selected ? neighborsOf(selected) : []
+
+  const stats = useMemo(() => {
+    const tracked = PROJECTS.filter((p) => !p.ctx).length
+    const chains = new Set(PROJECTS.flatMap((p) => p.chains ?? [])).size
+    return { tracked, chains, layers: LAYERS.length, total: PROJECTS.length }
+  }, [])
+
+  const toggleInfo = (key) =>
+    setOpenInfo((prev) => {
+      const n = new Set(prev)
+      n.has(key) ? n.delete(key) : n.add(key)
+      return n
+    })
 
   return (
     <div className="page">
-      <div className="hero">
-        <div className="kicker">Tokenized Private Credit · v1</div>
-        <h1>The first open map of who does what in tokenized private credit.</h1>
+      <div className="page-head">
+        <h1>Ecosystem</h1>
         <p>
-          There is no public dashboard for this market yet. This is a start: a
-          clear map of the projects, the layers they sit in, and how they connect.
+          The whole map at a glance. Every category is a section, and every
+          project sits inside the one it belongs to. Tap the info icon on a
+          category to learn what it does, or tap any project for its details and
+          links.
         </p>
-        <div className="stats">
-          <div className="stat">
-            <div className="v">{tracked}</div>
-            <div className="l">Tracked projects</div>
-          </div>
-          <div className="stat">
-            <div className="v">7</div>
-            <div className="l">Layers</div>
-          </div>
-          <div className="stat">
-            <div className="v">{chains}+</div>
-            <div className="l">Chains</div>
-          </div>
+      </div>
+
+      <div className="stats">
+        <div className="stat">
+          <div className="v">{stats.tracked}</div>
+          <div className="l">Tracked projects</div>
+        </div>
+        <div className="stat">
+          <div className="v">{stats.total}</div>
+          <div className="l">Total nodes</div>
+        </div>
+        <div className="stat">
+          <div className="v">{stats.layers}</div>
+          <div className="l">Layers</div>
+        </div>
+        <div className="stat">
+          <div className="v">{stats.chains}+</div>
+          <div className="l">Chains</div>
         </div>
       </div>
 
-      <p style={{ fontFamily: 'var(--font-d)', fontSize: 18, lineHeight: 1.5, maxWidth: 720, margin: '0 0 14px' }}>
-        Tokenized private credit is a factory line. A loan gets made, bundled
-        into a fund, turned into a token, sliced by risk, bought, and borrowed
-        against. Seven layers, each doing one job.
-      </p>
+      <div className="eco-sections">
+        {LAYERS.map((l) => {
+          const items = PROJECTS.filter((p) => p.layer === l.key)
+          const open = openInfo.has(l.key)
+          return (
+            <section className="eco-section" key={l.key} style={{ '--lc': `var(${l.cssVar})` }}>
+              <div className="eco-section-head">
+                <span className="cat-n">{l.n}</span>
+                <h3>{l.name}</h3>
+                <span className="eco-sub">{l.short}</span>
+                <span className="cat-count">{items.length}</span>
+                <button
+                  className={`cat-info ${open ? 'active' : ''}`}
+                  onClick={() => toggleInfo(l.key)}
+                  aria-label={`Explain ${l.name}`}
+                  title={`Explain ${l.name}`}
+                >
+                  i
+                </button>
+              </div>
 
-      <div className="flow">
-        {LAYERS.map((l) => (
-          <div
-            key={l.key}
-            className="flow-row"
-            style={{ '--lc': `var(${l.cssVar})` }}
-            onClick={() => onNavigate('explorer')}
-          >
-            <div className="fn">{l.n}</div>
-            <div className="fname"><span className="bar" />{l.name}</div>
-            <div className="fdesc">{l.short}</div>
-          </div>
-        ))}
+              {open && <p className="cat-long">{l.long}</p>}
+
+              <div className="eco-grid">
+                {items.map((p) => (
+                  <button
+                    key={p.id}
+                    className={`pbox ${p.ctx ? 'ctx' : ''} ${p.flag ? 'flag' : ''}`}
+                    onClick={() => setSelected(p.id)}
+                  >
+                    <span className="pbox-name">{p.name}</span>
+                    <span className="pbox-tick">
+                      {p.ticker ? p.ticker : (p.chains ?? [])[0] ?? ''}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )
+        })}
       </div>
 
-      <div className="callout">
-        <h4>The one worked example: JAAA</h4>
-        <p>
-          Janus Henderson runs a fund of the safest AAA loans. Centrifuge turns
-          it into a token. Sky buys $1B of it and Ethena adds it to a stablecoin.
-          Morpho lets people borrow against it. One product, the whole line. Open
-          the Explorer and hit “Trace the JAAA flow” to see it light up.
-        </p>
+      <div className="coverage">
+        <div className="cov-col">
+          <h4>What v1 covers</h4>
+          <p>The full structure: every project, its category, what it does, its links, and how the pieces connect. This is the map.</p>
+        </div>
+        <div className="cov-col">
+          <h4>What v2 adds</h4>
+          <p>Live TVL and yields from RWA.xyz and DefiLlama, launch dates, per-project sources, and shareable links. This is where the numbers come in.</p>
+        </div>
       </div>
 
       <p className="foot-note">
-        <b>What v1 covers:</b> structure and relationships. <b>What v2 adds:</b>{' '}
-        live TVL and yields, launch dates, per-project sources, and a data feed
-        so numbers stay current. Figures shown are point-in-time and for
-        orientation, not investment guidance.
+        <b>Anchor nodes</b> (◆) are the projects the whole market leans on.{' '}
+        <b>Dashed boxes</b> are connected infrastructure, not yet fully tracked.
+        Figures are point-in-time and for orientation, not investment guidance.
       </p>
+
+      <DetailDrawer
+        projectId={selected}
+        neighbors={neighbors}
+        onSelect={setSelected}
+        onClose={() => setSelected(null)}
+      />
     </div>
   )
 }

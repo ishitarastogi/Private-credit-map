@@ -1,6 +1,6 @@
 # Private Credit Map — Explorer (v1)
 
-An open, interactive map of the tokenized private credit ecosystem. Built with React + Vite.
+An open, interactive map of the tokenized private credit ecosystem. Built with React + Vite + React Flow (@xyflow/react).
 
 ## Run it
 
@@ -23,7 +23,7 @@ npm run preview
 Four sections (left sidebar):
 
 - **Ecosystem** — the overview. The factory-line explanation, the seven layers, and the JAAA worked example.
-- **Explorer** — the centerpiece. Projects arranged as a 7-layer stack. Click any card to light up its connections across layers and open a detail drawer. Filter by layer and chain, search, or trace the JAAA flow.
+- **Explorer** — the centerpiece. A real interactive node-edge graph (React Flow). Seven layer columns, one node per project, one line per real relationship. Click a node to isolate its connections and open a detail drawer. Pan, zoom, minimap, search, chain filter, layer toggles, show/hide all links, and a Trace JAAA shortcut.
 - **Directory** — category cards plus a sortable, searchable table of every project.
 - **Glossary** — plain-language definitions (private credit, corporate credit, ABF, tranches, CLO, oracles, and more).
 
@@ -34,6 +34,7 @@ All content lives in `src/data/` — you do not touch components to add a projec
 - `src/data/layers.js` — the seven layers and their descriptions.
 - `src/data/projects.js` — every node. Add one object to the array with `id`, `name`, `layer`, `chains`, `what`, and `conns` (ids it links to). Edges draw automatically, both directions.
 - `src/data/glossary.js` — glossary terms grouped by theme.
+- `src/data/links.js` — website + X handle per project (shown as buttons in the detail drawer). Best-effort; verify before publishing.
 
 Design tokens (colors, layer palette, fonts) are in `src/styles/tokens.css`.
 
@@ -61,10 +62,11 @@ private-credit-map/
         ├── Directory.jsx
         ├── Glossary.jsx
         └── Explorer/
-            ├── Explorer.jsx      # map + filters + connection engine + drawer
-            ├── LayerBand.jsx     # one horizontal layer
-            ├── ProjectCard.jsx   # a single project card
-            └── DetailDrawer.jsx  # slide-in detail panel
+            ├── Explorer.jsx        # the React Flow graph: canvas, filters, highlight logic
+            ├── graphLayout.js      # turns projects/conns into positioned nodes + deduped edges
+            ├── ProjectNode.jsx     # a single graph node
+            ├── LayerHeaderNode.jsx # the column header per layer (with info tooltip)
+            └── DetailDrawer.jsx    # slide-in detail panel
 ```
 
 ## v2 ideas

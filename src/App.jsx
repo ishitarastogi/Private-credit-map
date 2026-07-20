@@ -13,7 +13,7 @@ const VIEWS = {
 }
 
 export default function App() {
-  const [view, setView] = useState('explorer')
+  const [view, setView] = useState('ecosystem')
   const Active = VIEWS[view]
   return (
     <div className="app">
