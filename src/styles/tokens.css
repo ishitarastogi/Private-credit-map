@@ -1,0 +1,34 @@
+:root {
+  /* surfaces + ink */
+  --paper: #F5F6F8;
+  --surface: #FFFFFF;
+  --surface-2: #FBFCFD;
+  --ink: #14171C;
+  --muted: #5B626D;
+  --faint: #8A909B;
+  --line: #E4E7EC;
+  --line-strong: #D2D7DE;
+
+  /* one interactive accent */
+  --accent: #0E7C6B;
+  --accent-soft: #0E7C6B22;
+
+  /* functional layer palette, cool -> warm mirrors the pipeline */
+  --l1: #3D3A8C; /* lenders */
+  --l2: #2E6BB0; /* packagers */
+  --l3: #12857A; /* factories */
+  --l4: #3E8E4F; /* slicers */
+  --l5: #B5822A; /* buyers */
+  --l6: #B85C38; /* venues */
+  --l7: #6A6F7A; /* helpers */
+
+  --shadow: 0 1px 2px rgba(20, 23, 28, 0.04), 0 8px 24px rgba(20, 23, 28, 0.06);
+  --shadow-lg: -12px 0 40px rgba(20, 23, 28, 0.1);
+
+  --font-d: "Space Grotesk", system-ui, sans-serif;
+  --font-b: "Inter", system-ui, sans-serif;
+  --font-m: "IBM Plex Mono", ui-monospace, monospace;
+
+  --sidebar-w: 224px;
+  --radius: 12px;
+}
