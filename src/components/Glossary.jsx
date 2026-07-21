@@ -18,6 +18,7 @@ export default function Glossary() {
   return (
     <div className="page">
       <div className="page-head">
+        <div className="kicker">Reference</div>
         <h1>Glossary</h1>
         <p>
           Plain-language definitions of the terms behind tokenized private

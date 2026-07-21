@@ -1,34 +1,35 @@
 :root {
-  /* surfaces + ink */
-  --paper: #F5F6F8;
+  /* editorial monochrome base */
+  --paper: #F4F4F2;
   --surface: #FFFFFF;
-  --surface-2: #FBFCFD;
-  --ink: #14171C;
-  --muted: #5B626D;
-  --faint: #8A909B;
-  --line: #E4E7EC;
-  --line-strong: #D2D7DE;
+  --surface-2: #FAFAF9;
+  --ink: #131313;
+  --muted: #5E6064;
+  --faint: #94969B;
+  --line: #E7E6E2;
+  --line-strong: #D6D5D0;
 
-  /* one interactive accent */
-  --accent: #0E7C6B;
-  --accent-soft: #0E7C6B22;
+  /* interactive = ink (serious, monochrome) */
+  --accent: #131313;
+  --accent-soft: #1313131a;
 
-  /* functional layer palette, cool -> warm mirrors the pipeline */
-  --l1: #3D3A8C; /* lenders */
-  --l2: #2E6BB0; /* packagers */
-  --l3: #12857A; /* factories */
-  --l4: #3E8E4F; /* slicers */
-  --l5: #B5822A; /* buyers */
-  --l6: #B85C38; /* venues */
-  --l7: #6A6F7A; /* helpers */
+  /* muted, editorial layer palette (functional color, low saturation) */
+  --l1: #4B5478; /* lenders — slate blue */
+  --l2: #3F6786; /* packagers — steel */
+  --l3: #37776A; /* factories — teal */
+  --l4: #5A7642; /* slicers — olive */
+  --l5: #96762F; /* buyers — bronze */
+  --l6: #955543; /* venues — terracotta */
+  --l7: #64686F; /* helpers — gray */
 
-  --shadow: 0 1px 2px rgba(20, 23, 28, 0.04), 0 8px 24px rgba(20, 23, 28, 0.06);
-  --shadow-lg: -12px 0 40px rgba(20, 23, 28, 0.1);
+  --shadow: 0 1px 2px rgba(19,19,19,.04), 0 10px 28px rgba(19,19,19,.07);
+  --shadow-lg: -14px 0 44px rgba(19,19,19,.12);
 
+  --font-serif: "Newsreader", Georgia, "Times New Roman", serif;
   --font-d: "Space Grotesk", system-ui, sans-serif;
   --font-b: "Inter", system-ui, sans-serif;
   --font-m: "IBM Plex Mono", ui-monospace, monospace;
 
-  --sidebar-w: 224px;
+  --sidebar-w: 232px;
   --radius: 12px;
 }

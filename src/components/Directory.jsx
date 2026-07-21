@@ -47,6 +47,7 @@ export default function Directory() {
   return (
     <div className="page">
       <div className="page-head">
+        <div className="kicker">Full index</div>
         <h1>Directory</h1>
         <p>
           Every category and every project in one place. Use it as the reference

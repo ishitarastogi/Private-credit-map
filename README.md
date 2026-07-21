@@ -22,7 +22,7 @@ npm run preview
 
 Four sections (left sidebar):
 
-- **Ecosystem** — the overview. The factory-line explanation, the seven layers, and the JAAA worked example.
+- **Ecosystem** — "Private Credit Ecosystem" map. Clusters of logo circles grouped by layer, no clutter. Hover a circle for its name, click for details, click a layer label for its explanation.
 - **Explorer** — the centerpiece. A real interactive node-edge graph (React Flow). Seven layer columns, one node per project, one line per real relationship. Click a node to isolate its connections and open a detail drawer. Pan, zoom, minimap, search, chain filter, layer toggles, show/hide all links, and a Trace JAAA shortcut.
 - **Directory** — category cards plus a sortable, searchable table of every project.
 - **Glossary** — plain-language definitions (private credit, corporate credit, ABF, tranches, CLO, oracles, and more).
@@ -34,7 +34,7 @@ All content lives in `src/data/` — you do not touch components to add a projec
 - `src/data/layers.js` — the seven layers and their descriptions.
 - `src/data/projects.js` — every node. Add one object to the array with `id`, `name`, `layer`, `chains`, `what`, and `conns` (ids it links to). Edges draw automatically, both directions.
 - `src/data/glossary.js` — glossary terms grouped by theme.
-- `src/data/links.js` — website + X handle per project (shown as buttons in the detail drawer). Best-effort; verify before publishing.
+- `src/data/links.js` — website + X handle per project. The Explorer derives each project's logo from its website favicon; if a site has none, the circle shows the project's initials. To use exact logos, drop image files in `public/logos/<id>.png` and point the LogoNode at them.
 
 Design tokens (colors, layer palette, fonts) are in `src/styles/tokens.css`.
 
